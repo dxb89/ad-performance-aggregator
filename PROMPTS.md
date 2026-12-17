@@ -20,3 +20,8 @@ after collecting, can polars compute  division of a column with a column
 agg.drop_nulls("cpc").top_k(10, by="cpc") seems dropping row, what if we need those rows for later other computations
 how to set the number of threads for polars
 polars seems to use much memory? can we config?
+write code in aggregator.py for me so that I can use cli "python aggregator.py --input ad_data.csv --output results/" (use function aggregate_polars)
+yes, round the columns to match
+write tests for me
+i removed function aggregate, please remove its tests
+add .gitignore to ignore inapropriate files

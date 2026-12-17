@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual env
+.venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Input data (too large for git)
+ad_data.csv
+*.zip
+
+# Local backups
+results_bk/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
