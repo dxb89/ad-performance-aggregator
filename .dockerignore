@@ -1,0 +1,9 @@
+.venv/
+.git/
+__pycache__/
+.pytest_cache/
+ad_data.csv
+*.zip
+results/
+results_bk/
+tests/
