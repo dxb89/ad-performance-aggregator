@@ -26,3 +26,31 @@ write tests for me
 i removed function aggregate, please remove its tests
 add .gitignore to ignore inapropriate files
 commit changes for me
+write
+  A README.md including:
+  Setup instructions
+  How to run the program
+  Libraries used
+  Processing time for the 1GB file
+  Peak memory usage (if measured)
+write Dockerfile
+  Benchmark logs
+revise readme.md to add instruction to run with docker as well
+use make to simplify runnign with docker
+i added back my aggregate function since it uses much less memory. Please write tests for it, revise it to handle edge cases and refactor for clean code
+yes, explain polars choice results as well
+/ponytail:ponytail-review
+fix all
+/ponytail:ponytail-review
+fix it. Is there a better way?
+commit it
+is there a way to make running with python engine faster
+is there a way to make running with polars using less memory?
+has you tested 4MiB pieces with 1 thread?
+use 4MiB pieces with 2 threads in aggregate_polars, and add the 6-process version to the Python engine, non-default. Update readme to inform these results, still default to python, non multiprocess for best memory optimization
+in readme.md why python (default)    ~25.8 s (25.5–26.1 s)    ~16.8 MiB    ~13.8 MiB?
+/ponytail:ponytail-review
+fix all, add option for the number of cpus python-parallel
+/ponytail:ponytail-review
+fix it
+commit it

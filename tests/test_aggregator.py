@@ -7,11 +7,14 @@ from pathlib import Path
 
 import pytest
 
+import aggregator
 from aggregator import (
     CampaignStats,
     aggregate,
+    aggregate_parallel,
     aggregate_polars,
     read_campaign_stats,
+    read_campaign_stats_parallel,
     top_by_cpa,
     top_by_ctr,
 )
@@ -46,21 +49,24 @@ def run_with(func, tmp_path: Path, input_path: Path) -> tuple[list[dict], list[d
     return read_output(out / "top10_ctr.csv"), read_output(out / "top10_cpa.csv")
 
 
-@pytest.fixture(params=[aggregate, aggregate_polars], ids=["python", "polars"])
+@pytest.fixture(
+    params=[aggregate, aggregate_parallel, aggregate_polars],
+    ids=["python", "python-parallel", "polars"],
+)
 def run(request, tmp_path):
-    """Run one implementation on the given rows; tests using this fixture run against both."""
+    """Run one engine on the given rows; tests using this fixture run against every engine."""
     def _run(rows: list[list]) -> tuple[list[dict], list[dict]]:
         return run_with(request.param, tmp_path, write_input(tmp_path / "in.csv", rows))
     return _run
 
 
-@pytest.fixture
-def run_python(tmp_path):
-    """Run the pure-Python aggregate on a raw CSV string."""
+@pytest.fixture(params=[aggregate, aggregate_parallel], ids=["python", "python-parallel"])
+def run_python(request, tmp_path):
+    """Run a Python engine on a raw CSV string; tests using this fixture run against both."""
     def _run(text: str) -> tuple[list[dict], list[dict]]:
         path = tmp_path / "in.csv"
         path.write_text(text, encoding="utf-8")
-        return run_with(aggregate, tmp_path, path)
+        return run_with(request.param, tmp_path, path)
     return _run
 
 
@@ -155,21 +161,43 @@ def test_header_only_writes_empty_reports(run):
     assert cpa == []
 
 
-def test_implementations_agree_on_random_data(tmp_path):
-    rng = random.Random(0)
-    rows = [
-        [f"CMP{rng.randrange(30):03d}", "2025-01-01", rng.randrange(0, 5000),
-         rng.randrange(0, 200), round(rng.uniform(0, 500), 2), rng.randrange(0, 20)]
-        for _ in range(2000)
+def random_rows(n: int, seed: int = 0) -> list[list]:
+    rng = random.Random(seed)
+    return [
+        [rng.choice([f"CMP{rng.randrange(30):03d}", f"CMP,{rng.randrange(3)}"]),  # some IDs need quoting
+         "2025-01-01", rng.randrange(0, 5000), rng.randrange(0, 200),
+         round(rng.uniform(0, 500), 2), rng.randrange(0, 20)]
+        for _ in range(n)
     ]
-    inp = write_input(tmp_path / "in.csv", rows)
-    (tmp_path / "py").mkdir()
-    (tmp_path / "pl").mkdir()
-    aggregate(str(inp), str(tmp_path / "py"))
-    aggregate_polars(str(inp), str(tmp_path / "pl"))
 
-    for name in ("top10_ctr.csv", "top10_cpa.csv"):
-        assert read_output(tmp_path / "py" / name) == read_output(tmp_path / "pl" / name)
+
+def test_engines_agree_on_random_data(tmp_path, monkeypatch):
+    # Tiny Polars pieces, so the test crosses many piece boundaries.
+    monkeypatch.setattr(aggregator, "POLARS_PIECE_BYTES", 997)
+    inp = write_input(tmp_path / "in.csv", random_rows(2000))
+
+    results = {}
+    for func in (aggregate, aggregate_parallel, aggregate_polars):
+        out = tmp_path / func.__name__
+        out.mkdir()
+        func(str(inp), str(out))
+        results[func.__name__] = [read_output(out / n) for n in ("top10_ctr.csv", "top10_cpa.csv")]
+
+    assert results["aggregate_parallel"] == results["aggregate"]
+    assert results["aggregate_polars"] == results["aggregate"]
+
+
+@pytest.mark.parametrize("workers", [1, 2, 3, 7, 50])
+def test_parallel_ranges_count_every_row_once(tmp_path, workers):
+    inp = write_input(tmp_path / "in.csv", random_rows(500, seed=1))
+    parallel = read_campaign_stats_parallel(str(inp), workers=workers)
+    single = read_campaign_stats(str(inp))
+
+    assert parallel.keys() == single.keys()
+    for cid, s in single.items():
+        p = parallel[cid]
+        assert (p.impressions, p.clicks, p.conversions) == (s.impressions, s.clicks, s.conversions)
+        assert p.spend == pytest.approx(s.spend)  # summed in a different order, so the last bits can differ
 
 
 # --- Pure-Python aggregate: input edge cases --------------------------------
@@ -281,7 +309,7 @@ def run_cli(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
 
 
-@pytest.mark.parametrize("engine", ["python", "polars"])
+@pytest.mark.parametrize("engine", ["python", "python-parallel", "polars"])
 def test_cli_engines(tmp_path, engine):
     inp = write_input(tmp_path / "in.csv", [["A", "2025-01-01", 1000, 10, 50, 1]])
     result = run_cli("--input", str(inp), "--output", str(tmp_path / "out"), "--engine", engine)
@@ -343,3 +371,30 @@ def test_cli_runs_without_resource_module(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Peak memory" not in result.stderr
     assert ids(read_output(tmp_path / "out" / "top10_ctr.csv")) == ["A"]
+
+
+def test_cli_workers_option(tmp_path):
+    inp = write_input(tmp_path / "in.csv", random_rows(300))
+    result = run_cli("--input", str(inp), "--output", str(tmp_path / "out"),
+                     "--engine", "python-parallel", "--workers", "3")
+    assert result.returncode == 0, result.stderr
+    assert len(read_output(tmp_path / "out" / "top10_ctr.csv")) == 10
+    if sys.platform != "win32":  # no memory log on Windows
+        assert "workers not included" in result.stderr  # the log must not pass off the main process as the total
+
+
+@pytest.mark.parametrize("args, message", [
+    (["--engine", "python", "--workers", "2"], "only applies to --engine python-parallel"),
+    (["--engine", "python-parallel", "--workers", "0"], "must be at least 1"),
+    (["--engine", "python-parallel", "--workers", "two"], "invalid positive_int value"),
+])
+def test_cli_rejects_bad_workers(tmp_path, args, message):
+    inp = write_input(tmp_path / "in.csv", [["A", "2025-01-01", 1000, 10, 50, 1]])
+    result = run_cli("--input", str(inp), "--output", str(tmp_path / "out"), *args)
+    assert result.returncode == 2
+    assert message in result.stderr
+
+
+def test_usable_cpus_respects_affinity(monkeypatch):
+    monkeypatch.setattr(aggregator.os, "sched_getaffinity", lambda pid: {0, 3}, raising=False)
+    assert aggregator.usable_cpus() == 2

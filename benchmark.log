@@ -1,20 +1,27 @@
-date:   2026-12-17T10:15:24+07:00
-cpu:    13th Gen Intel(R) Core(TM) i5-13420H
+date:   2026-12-17T11:04:24+07:00
+cpu:    13th Gen Intel(R) Core(TM) i5-13420H (6 cores)
 ram:    30Gi
 input:  ad_data.csv (995M, 26843544 rows)
 python: Python 3.12.14
 polars: 2.2.0
 
 engine: python
-run 1: wall=24.41s peak_rss=16964KB
-run 2: wall=24.50s peak_rss=16832KB
-run 3: wall=23.85s peak_rss=16832KB
-run 4: wall=24.60s peak_rss=16964KB
-run 5: wall=24.58s peak_rss=16916KB
+run 1: wall=26.48s peak_rss=17348KB total_pss=14087KB
+run 2: wall=25.58s peak_rss=17096KB total_pss=14083KB
+run 3: wall=26.10s peak_rss=17268KB total_pss=14088KB
+run 4: wall=26.25s peak_rss=17032KB total_pss=14093KB
+run 5: wall=25.24s peak_rss=17032KB total_pss=14091KB
+
+engine: python-parallel
+run 1: wall=6.14s peak_rss=20212KB total_pss=72517KB
+run 2: wall=5.94s peak_rss=20272KB total_pss=72591KB
+run 3: wall=6.59s peak_rss=20272KB total_pss=72574KB
+run 4: wall=6.50s peak_rss=20212KB total_pss=72559KB
+run 5: wall=6.46s peak_rss=20276KB total_pss=72550KB
 
 engine: polars
-run 1: wall=1.79s peak_rss=395956KB
-run 2: wall=1.80s peak_rss=397556KB
-run 3: wall=1.82s peak_rss=393544KB
-run 4: wall=1.77s peak_rss=395512KB
-run 5: wall=1.74s peak_rss=401792KB
+run 1: wall=4.34s peak_rss=144064KB total_pss=141423KB
+run 2: wall=4.54s peak_rss=137800KB total_pss=134007KB
+run 3: wall=4.58s peak_rss=143372KB total_pss=137714KB
+run 4: wall=4.51s peak_rss=143744KB total_pss=140066KB
+run 5: wall=4.46s peak_rss=136848KB total_pss=131214KB
