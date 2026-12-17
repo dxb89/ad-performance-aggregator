@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the aggregator several times and logs wall time and peak memory.
+# Runs each engine of the aggregator several times and logs wall time and peak memory.
 # Usage: ./benchmark.sh [input.csv] [runs]
 set -euo pipefail
 
@@ -16,9 +16,12 @@ trap 'rm -rf "$OUT"' EXIT
   echo "input:  $INPUT ($(du -h "$INPUT" | cut -f1), $(($(wc -l < "$INPUT") - 1)) rows)"
   echo "python: $(.venv/bin/python --version)"
   echo "polars: $(.venv/bin/python -c 'import polars; print(polars.__version__)')"
-  echo
-  for i in $(seq 1 "$RUNS"); do
-    /usr/bin/time -f "run $i: wall=%es peak_rss=%MKB" \
-      .venv/bin/python aggregator.py --input "$INPUT" --output "$OUT" 2>&1 | grep '^run'
+  for engine in python polars; do
+    echo
+    echo "engine: $engine"
+    for i in $(seq 1 "$RUNS"); do
+      /usr/bin/time -f "run $i: wall=%es peak_rss=%MKB" \
+        .venv/bin/python aggregator.py --input "$INPUT" --output "$OUT" --engine "$engine" 2>&1 | grep '^run'
+    done
   done
 } | tee "$LOG"

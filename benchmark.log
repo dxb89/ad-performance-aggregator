@@ -1,12 +1,20 @@
-date:   2026-12-17T09:47:32+07:00
+date:   2026-12-17T10:15:24+07:00
 cpu:    13th Gen Intel(R) Core(TM) i5-13420H
 ram:    30Gi
 input:  ad_data.csv (995M, 26843544 rows)
 python: Python 3.12.14
 polars: 2.2.0
 
-run 1: wall=1.70s peak_rss=390600KB
-run 2: wall=1.80s peak_rss=400376KB
-run 3: wall=1.67s peak_rss=395020KB
-run 4: wall=1.79s peak_rss=388236KB
-run 5: wall=1.64s peak_rss=389696KB
+engine: python
+run 1: wall=24.41s peak_rss=16964KB
+run 2: wall=24.50s peak_rss=16832KB
+run 3: wall=23.85s peak_rss=16832KB
+run 4: wall=24.60s peak_rss=16964KB
+run 5: wall=24.58s peak_rss=16916KB
+
+engine: polars
+run 1: wall=1.79s peak_rss=395956KB
+run 2: wall=1.80s peak_rss=397556KB
+run 3: wall=1.82s peak_rss=393544KB
+run 4: wall=1.77s peak_rss=395512KB
+run 5: wall=1.74s peak_rss=401792KB
